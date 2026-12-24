@@ -40,6 +40,18 @@
   "minimum-stability": "dev",
   "prefer-stable": true,
   "scripts": {
-    "test": "phpunit -c tests/phpunit.xml"
+    "test": [
+      "Composer\\Config::disableProcessTimeout",
+      "phpunit -c tests/phpunit.xml",
+      ".venv/bin/python -m pytest -q tests/py"
+    ],
+    "ci:dev": [
+      "Composer\\Config::disableProcessTimeout",
+      "vendor/bin/cli ci dev"
+    ],
+    "ci:preview": [
+      "Composer\\Config::disableProcessTimeout",
+      "vendor/bin/cli ci preview"
+    ]
   }
 }

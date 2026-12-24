@@ -58,11 +58,13 @@ sources.
 ## Tests
 
 ```bash
-vendor/bin/phpunit -c tests/phpunit.xml
+composer run test
 ```
 
-The tests build the template with the real runtime and therefore need
-`vendor/bin/cli setup dev` beforehand.
+The script runs the PHP tests (`vendor/bin/phpunit -c tests/phpunit.xml`) and
+the Python tests (`.venv/bin/python -m pytest -q tests/py`). The tests build
+the template with the real runtime and therefore need
+`vendor/bin/cli setup dev` beforehand (it also creates `.venv`).
 
 ## Your own instance
 
@@ -77,6 +79,20 @@ The tests build the template with the real runtime and therefore need
 - **Template:** `vorlage/` holds the Astro sources, the build plan, the
   content schemas and the contact form (`TEMPLATE_PATH`). Origin and licence
   are in `vorlage/HERKUNFT.md` and `vorlage/LICENSE`.
+
+## CI
+
+The dev run of the CI (setup, build, tests, HTTP smoke, link check) runs in
+the Docker container of the CLI package:
+
+```bash
+composer run ci:dev
+```
+
+`composer run ci:preview` starts the preview run. As long as `gaksash-cli`
+and `gaksash-runtime` are not on GitHub, the local sources are required (see
+Requirements); only after that does `composer install` work in the
+container without them.
 
 ## Deploy
 

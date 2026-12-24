@@ -59,11 +59,13 @@ läuft.
 ## Tests
 
 ```bash
-vendor/bin/phpunit -c tests/phpunit.xml
+composer run test
 ```
 
-Die Tests bauen die Vorlage mit der echten Laufzeit und brauchen daher
-vorab `vendor/bin/cli setup dev`.
+Das Skript führt die PHP-Tests (`vendor/bin/phpunit -c tests/phpunit.xml`) und
+die Python-Tests (`.venv/bin/python -m pytest -q tests/py`) aus. Die Tests
+bauen die Vorlage mit der echten Laufzeit und brauchen daher vorab
+`vendor/bin/cli setup dev` (legt auch `.venv` an).
 
 ## Eigene Instanz
 
@@ -78,6 +80,20 @@ vorab `vendor/bin/cli setup dev`.
 - **Vorlage:** `vorlage/` enthält die Astro-Quellen, den Build-Plan, die
   Inhaltsschemas und das Kontaktformular (`TEMPLATE_PATH`). Herkunft und
   Lizenz stehen in `vorlage/HERKUNFT.md` und `vorlage/LICENSE`.
+
+## CI
+
+Der Dev-Lauf der CI (Setup, Build, Tests, HTTP-Smoke, Link-Check) läuft im
+Docker-Container des CLI-Pakets:
+
+```bash
+composer run ci:dev
+```
+
+`composer run ci:preview` startet den Preview-Lauf. Solange `gaksash-cli`
+und `gaksash-runtime` nicht auf GitHub liegen, sind die lokalen Quellen
+nötig (siehe Voraussetzungen); erst danach läuft `composer install` im
+Container ohne sie.
 
 ## Deploy
 

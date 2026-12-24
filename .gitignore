@@ -10,3 +10,5 @@ composer.lokal.*
 /public/js/
 /public/_astro/
 /public/media/
+__pycache__/
+.ruff_cache/
