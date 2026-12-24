@@ -1,0 +1,22 @@
+app:
+  APP_BASE_PATH: "/"
+  TEMPLATE_PATH: vorlage
+  TRUST_PROXY: 0
+  APP_LOG_CHANNEL: stderr
+
+site:
+  SITE_NAME: "Sohle und Naht Demo"
+
+content:
+  CONTENT_PATH: vorlage/fixtures
+  CONTENT_LANGS: "de,en"
+
+captcha:
+  CAPTCHA_MAX_GET: 20
+
+mail:
+  MAIL_TO_EMAIL: kontakt@beispiel.de
+  MAIL_STDOUT: 1
+
+smtp:
+  SMTP_FROM_NAME: Sohle und Naht Demo

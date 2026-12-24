@@ -1,0 +1,45 @@
+{
+  "name": "blaumohn/gaksash-craft-template",
+  "description": "Handwerk-Vorlage (Astro) auf Basis von gaksash-runtime und gaksash-cli.",
+  "type": "project",
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/blaumohn/gaksash-runtime",
+      "no-api": true
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/blaumohn/gaksash-cli",
+      "no-api": true
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/blaumohn/pipeline-config-spec-php",
+      "no-api": true
+    }
+  ],
+  "require": {
+    "php": "^8.2",
+    "blaumohn/gaksash-runtime": "dev-main@dev"
+  },
+  "require-dev": {
+    "blaumohn/gaksash-cli": "dev-ki-dev-ziel-geruest@dev",
+    "phpunit/phpunit": "^10.0"
+  },
+  "config": {
+    "platform": {
+      "php": "8.2.0"
+    },
+    "preferred-install": {
+      "blaumohn/gaksash-runtime": "source",
+      "blaumohn/gaksash-cli": "source",
+      "*": "dist"
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "scripts": {
+    "test": "phpunit -c tests/phpunit.xml"
+  }
+}

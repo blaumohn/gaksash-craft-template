@@ -1,0 +1,12 @@
+/vendor/
+/node_modules/
+/.venv/
+/var/
+/.local/
+/public/index.php
+/public/.htaccess
+composer.lokal.*
+/tests/.phpunit.result.cache
+/public/js/
+/public/_astro/
+/public/media/
