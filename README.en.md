@@ -66,6 +66,9 @@ the Python tests (`.venv/bin/python -m pytest -q tests/py`). The tests build
 the template with the real runtime and therefore need
 `vendor/bin/cli setup dev` beforehand (it also creates `.venv`).
 
+`composer run lint:grenze` checks the public/internal boundary of the runtime
+(layout `vorlage`); `composer run test` runs it before the tests.
+
 ## Your own instance
 
 - **Values:** `pipeline-config/dev.yaml`, `preview.yaml` and `prod.yaml`

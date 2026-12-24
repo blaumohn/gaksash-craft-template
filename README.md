@@ -67,6 +67,9 @@ die Python-Tests (`.venv/bin/python -m pytest -q tests/py`) aus. Die Tests
 bauen die Vorlage mit der echten Laufzeit und brauchen daher vorab
 `vendor/bin/cli setup dev` (legt auch `.venv` an).
 
+`composer run lint:grenze` prüft die Grenze zwischen öffentlicher und interner
+Laufzeit (Lage `vorlage`); `composer run test` führt sie vor den Tests aus.
+
 ## Eigene Instanz
 
 - **Werte:** `pipeline-config/dev.yaml`, `preview.yaml` und `prod.yaml`

@@ -40,8 +40,10 @@
   "minimum-stability": "dev",
   "prefer-stable": true,
   "scripts": {
+    "lint:grenze": "php vendor/blaumohn/gaksash-cli/scripts/grenze-pruefen.php --wurzel=. --lage=vorlage",
     "test": [
       "Composer\\Config::disableProcessTimeout",
+      "@lint:grenze",
       "phpunit -c tests/phpunit.xml",
       ".venv/bin/python -m pytest -q tests/py"
     ],
