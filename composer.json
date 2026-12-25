@@ -24,7 +24,7 @@
     "blaumohn/gaksash-runtime": "dev-main@dev"
   },
   "require-dev": {
-    "blaumohn/gaksash-cli": "dev-ki-dev-ziel-geruest@dev",
+    "blaumohn/gaksash-cli": "dev-dev@dev",
     "phpunit/phpunit": "^10.0"
   },
   "config": {
