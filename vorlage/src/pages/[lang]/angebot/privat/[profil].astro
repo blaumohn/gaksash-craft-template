@@ -1,0 +1,77 @@
+---
+import MainLayout from '@/layouts/MainLayout.astro';
+import { formatDate, formatPrice } from '@/lib/format';
+import angebote from 'virtual:handwerk/angebote';
+import site from 'virtual:handwerk/site';
+
+/**
+ * Private Angebotsseite je Angebot und Sprache aus BUILD_LANGS. Die
+ * Angebotsdaten stehen nur in diesem Frontmatter und im fertigen HTML;
+ * die Seite hat kein Client-Skript, das sie bekäme. Die Runtime liefert
+ * sie nur mit gültigem Token (angebot/privat/<profil>.<lang>.html).
+ */
+export function getStaticPaths() {
+  return site.langs.flatMap(lang =>
+    angebote.map(angebot => ({ params: { lang, profil: angebot.profil } }))
+  );
+}
+
+const { lang, copy: t } = Astro.locals;
+const angebot = angebote.find(item => item.profil === Astro.params.profil);
+if (angebot === undefined) {
+  throw new Error(`Angebot ${Astro.params.profil} fehlt`);
+}
+// Summe in Cent, erst danach formatiert.
+const total = angebot.posten.reduce(
+  (sum, posten) => sum + posten.menge * posten.einzelpreis,
+  0
+);
+---
+
+<MainLayout title={t.offer.title} noindex>
+  <section class="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <h1 class="text-2xl font-bold text-neutral-800 md:text-4xl dark:text-neutral-200">
+      {t.offer.title}
+    </h1>
+    <dl class="mt-6 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-neutral-700 dark:text-neutral-300">
+      <dt class="font-bold">{t.offer.customer}</dt>
+      <dd data-offer-customer>{angebot.kunde}</dd>
+      <dt class="font-bold">{t.offer.date}</dt>
+      <dd data-offer-date>{formatDate(angebot.datum, lang)}</dd>
+      <dt class="font-bold">{t.offer.validUntil}</dt>
+      <dd data-offer-valid-until>{formatDate(angebot.gueltig_bis, lang)}</dd>
+    </dl>
+    <table class="mt-8 w-full text-left text-neutral-700 dark:text-neutral-300">
+      <thead>
+        <tr class="border-b border-neutral-400">
+          <th scope="col" class="py-2 pr-4">{t.offer.item}</th>
+          <th scope="col" class="py-2 pr-4 text-right">{t.offer.quantity}</th>
+          <th scope="col" class="py-2 pr-4 text-right">{t.offer.unitPrice}</th>
+          <th scope="col" class="py-2 text-right">{t.offer.amount}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {angebot.posten.map(posten => (
+          <tr data-offer-item class="border-b border-neutral-300">
+            <td class="py-2 pr-4">{posten.text[lang]}</td>
+            <td class="py-2 pr-4 text-right">{posten.menge}</td>
+            <td class="py-2 pr-4 text-right">{formatPrice(posten.einzelpreis, lang)}</td>
+            <td class="py-2 text-right">{formatPrice(posten.menge * posten.einzelpreis, lang)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr class="font-bold">
+          <th scope="row" colspan="3" class="py-3 pr-4 text-right">{t.offer.total}</th>
+          <td data-offer-total class="py-3 text-right">{formatPrice(total, lang)}</td>
+        </tr>
+      </tfoot>
+    </table>
+    {angebot.hinweis && (
+      <p class="mt-6 text-neutral-600 dark:text-neutral-400">
+        <strong>{t.offer.note}:</strong>
+        <span data-offer-note>{angebot.hinweis[lang]}</span>
+      </p>
+    )}
+  </section>
+</MainLayout>

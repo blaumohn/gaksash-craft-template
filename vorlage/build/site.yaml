@@ -20,3 +20,6 @@ pages:
     artifact: leistungen/{lang}/index.html
   - path: /werkstuecke
     artifact: werkstuecke/{lang}/index.html
+  - path: /angebot
+    artifact: angebot/{lang}/index.html
+    private_artifact: angebot/privat/{profile}.{lang}.html

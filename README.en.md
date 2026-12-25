@@ -70,6 +70,34 @@ the template with the real runtime and therefore need
 `composer run lint:grenze` checks the public/internal boundary of the runtime
 (layout `vorlage`); `composer run test` runs it before the tests.
 
+## Quotes
+
+Each customer gets a private quote at `/angebot?token=…`. Without a token,
+`/angebot` only shows an explanation page; an invalid or expired token gives
+403 with an error page.
+
+1. **Create the file:** `vorlage/fixtures/angebote/<profile>.yaml` (template:
+   `demo-kundin.yaml`; the name consists of `a-z`, `0-9` and `-` and is also
+   the token profile). Required fields: `kunde` (customer), `datum` (date),
+   `gueltig_bis` (valid until; ISO dates in quotes, e.g. `"2026-12-31"`) and
+   `posten` (items) with `text` per language from `CONTENT_LANGS`, `menge`
+   (quantity, whole number from 1) and `einzelpreis` (unit price) in cents;
+   `hinweis` (note) per language is optional. The folder `angebote/` needs at
+   least one file, otherwise the CLI rejects the build.
+2. **Build:** `vendor/bin/cli build dev` checks the file against
+   `build/schemas/angebot.schema.json` and writes the private page
+   `angebot/privat/<profile>.<lang>.html` per language into the HTML cache. A
+   removed quote disappears with the next build.
+3. **Issue a token:** `vendor/bin/cli token dev add <profile> --ttl-days=30`
+   prints the token; for a profile without a page the command reports "hat
+   keine Seite". Send the link `/angebot?token=<token>` to the customer.
+4. **Publish:** `vendor/bin/cli publish <pipeline>` builds and uploads the
+   pages to the host without a deploy; then issue the token there (`token
+   <pipeline> add <profile>`).
+
+The quote data only appears in the private page, never in `public/`, in
+scripts or on public pages. All demo data is made up.
+
 ## Your own instance
 
 - **Values:** `pipeline-config/dev.yaml`, `preview.yaml` and `prod.yaml`

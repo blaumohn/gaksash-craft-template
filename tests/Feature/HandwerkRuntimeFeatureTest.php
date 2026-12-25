@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 use App\Cli\CliContext;
 use App\Cli\Command\BuildCommand;
+use App\Cli\Command\TokenCommand;
 use Gaksash\Runtime\AppContext;
 use Gaksash\Runtime\ConfigCompiled;
 use Gaksash\Runtime\Contact\ContactForm;
@@ -21,6 +22,7 @@ use Psr\Http\Message\ResponseInterface;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * Handwerk-Vorlage mit der echten Runtime: Kopie von vorlage
@@ -29,7 +31,10 @@ use Symfony\Component\Console\Tester\CommandTester;
  * Klasse. Die Runtime startet ohne templates/ und ohne Twig und bedient
  * Kontakt (HTML-Modus), Sprachauswahl, 429, 404 und die Fehlerseite
  * ohne erkannte Sprache (404, 500) aus den Astro-Artefakten.
- * MAIL_STDOUT der Pipeline dev ersetzt den Versand.
+ * MAIL_STDOUT der Pipeline dev ersetzt den Versand. Das Angebot
+ * (/angebot) ist eine Token-Seite: Token stellt der Befehl token der CLI
+ * aus; ohne Token liefert die Runtime die öffentliche Seite, mit
+ * ungültigem Token 403 mit der Fehlerseite der Vorlage.
  */
 final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 {
@@ -39,6 +44,7 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         . ' (npm ci in vorlage)';
     private const LANGS = ['de', 'en'];
     private const FIELDS = 'name email telefon message';
+    private const OFFER = 'demo-kundin';
 
     /** Ordner mit var/cache/html und public/ des Builds der Klasse. */
     private static ?string $snapshot = null;
@@ -440,6 +446,152 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         );
     }
 
+    #[DataProvider('langs')]
+    public function testValidTokenShowsPrivateOfferWithAllItemsAndSum(
+        string $lang
+    ): void {
+        $offer = $this->offer();
+        $token = $this->issueToken(self::OFFER);
+
+        $response = $this->get(
+            "/angebot?lang={$lang}&token=" . urlencode($token)
+        );
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->html('angebot/privat/' . self::OFFER . ".{$lang}.html"),
+            (string) $response->getBody()
+        );
+        $xpath = $this->xpath($response);
+        self::assertSame($lang, $this->attr($xpath, '//html', 'lang'));
+        self::assertSame(
+            $offer['kunde'],
+            $this->text($xpath, '//*[@data-offer-customer]')
+        );
+        $rows = $xpath->query('//*[@data-offer-item]');
+        self::assertSame(count($offer['posten']), $rows->length);
+        $total = 0;
+        foreach ($offer['posten'] as $index => $posten) {
+            $row = $rows->item($index);
+            self::assertInstanceOf(DOMElement::class, $row);
+            $cells = $this->cellTexts($row);
+            self::assertSame($posten['text'][$lang], $cells[0]);
+            self::assertSame((string) $posten['menge'], $cells[1]);
+            self::assertSame(
+                $this->money($posten['einzelpreis'], $lang),
+                $cells[2]
+            );
+            $amount = $posten['menge'] * $posten['einzelpreis'];
+            self::assertSame($this->money($amount, $lang), $cells[3]);
+            $total += $amount;
+        }
+        self::assertGreaterThan(0, $total);
+        self::assertSame(
+            $this->money($total, $lang),
+            $this->normalize($this->text($xpath, '//*[@data-offer-total]'))
+        );
+        self::assertSame(
+            'noindex, nofollow',
+            $this->attr($xpath, '//meta[@name="robots"]', 'content')
+        );
+    }
+
+    #[DataProvider('langs')]
+    public function testWithoutTokenShowsPublicOfferPageWithoutCustomer(
+        string $lang
+    ): void {
+        $offer = $this->offer();
+
+        $response = $this->get("/angebot?lang={$lang}");
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = (string) $response->getBody();
+        self::assertStringEqualsFile(
+            $this->html("angebot/{$lang}/index.html"),
+            $body
+        );
+        self::assertSame(
+            1,
+            $this->xpath($response)->query('//main//h1')->length
+        );
+        self::assertStringNotContainsString($offer['kunde'], $body);
+        self::assertStringNotContainsString(self::OFFER, $body);
+    }
+
+    #[DataProvider('langs')]
+    public function testInvalidTokenAnswers403WithTemplateErrorPage(
+        string $lang
+    ): void {
+        $expired = $this->buildTokenService()->add(self::OFFER, time() - 10);
+        foreach (['falsch', $expired] as $token) {
+            $response = $this->get(
+                "/angebot?lang={$lang}&token=" . urlencode($token)
+            );
+
+            self::assertSame(403, $response->getStatusCode());
+            $body = (string) $response->getBody();
+            self::assertStringEqualsFile(
+                $this->html("error-token-invalid.{$lang}.html"),
+                $body
+            );
+            self::assertStringContainsString('href="/kontakt"', $body);
+            self::assertStringNotContainsString($this->offer()['kunde'], $body);
+        }
+    }
+
+    public function testTokenIssuedForOfferButNotForProfileWithoutPage(): void
+    {
+        self::assertNotSame('', $this->issueToken(self::OFFER));
+
+        $tester = $this->tokenCommand('keine-seite');
+
+        self::assertNotSame(0, $tester->getStatusCode());
+        self::assertStringContainsString(
+            'hat keine Seite',
+            $tester->getDisplay()
+        );
+    }
+
+    public function testNoPublicFileOrPageNamesCustomerItemsOrProfile(): void
+    {
+        $offer = $this->offer();
+        $secrets = [$offer['kunde'], self::OFFER];
+        foreach ($offer['posten'] as $posten) {
+            array_push($secrets, ...array_values($posten['text']));
+        }
+        $files = [];
+        foreach ([$this->root . '/public', $this->html('')] as $base) {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator(
+                    $base,
+                    FilesystemIterator::SKIP_DOTS
+                )
+            );
+            foreach ($iterator as $file) {
+                if ($file->isFile()) {
+                    $files[] = $file->getPathname();
+                }
+            }
+        }
+        self::assertNotEmpty($files);
+        $private = $this->html('angebot/privat/');
+        $checked = 0;
+        foreach ($files as $path) {
+            if (str_starts_with($path, $private)) {
+                continue;
+            }
+            $content = (string) file_get_contents($path);
+            foreach ($secrets as $secret) {
+                self::assertStringNotContainsString($secret, $content, $path);
+            }
+            $checked++;
+        }
+        self::assertGreaterThan(10, $checked);
+        self::assertFileExists(
+            $this->html('angebot/privat/' . self::OFFER . '.de.html')
+        );
+    }
+
     /** @return iterable<string, array{string}> */
     public static function langs(): iterable
     {
@@ -589,6 +741,67 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
             false,
             false
         );
+    }
+
+    /**
+     * Inhalt von angebote/demo-kundin.yaml der Vorlage.
+     *
+     * @return array{kunde: string, posten: list<array{text: array<string, string>, menge: int, einzelpreis: int}>}
+     */
+    private function offer(): array
+    {
+        $file = $this->handwerkRoot() . '/fixtures/angebote/'
+            . self::OFFER . '.yaml';
+        $data = Yaml::parseFile($file);
+        self::assertIsArray($data);
+        return $data;
+    }
+
+    /** Betrag in Cent wie die Seite ihn zeigt (Leerzeichen normalisiert). */
+    private function money(int $cents, string $lang): string
+    {
+        $amount = $cents / 100;
+        return $lang === 'de'
+            ? number_format($amount, 2, ',', '.') . ' €'
+            : '€' . number_format($amount, 2, '.', ',');
+    }
+
+    /** Geschützte Leerzeichen der Zahlenformate als Leerzeichen. */
+    private function normalize(string $text): string
+    {
+        return str_replace(["\u{a0}", "\u{202f}"], ' ', $text);
+    }
+
+    /** @return list<string> Text der Zellen einer Tabellenzeile */
+    private function cellTexts(DOMElement $row): array
+    {
+        $texts = [];
+        foreach ($row->getElementsByTagName('td') as $cell) {
+            $texts[] = $this->normalize(trim($cell->textContent));
+        }
+        return $texts;
+    }
+
+    private function tokenCommand(string $profile): CommandTester
+    {
+        $tester = new CommandTester(
+            new TokenCommand(new CliContext($this->root))
+        );
+        $tester->execute([
+            'pipeline' => 'dev',
+            'action' => 'add',
+            'profile' => $profile,
+            '--no-expiry' => true,
+        ]);
+        return $tester;
+    }
+
+    /** Stellt ein Token über den Befehl token der CLI aus. */
+    private function issueToken(string $profile): string
+    {
+        $tester = $this->tokenCommand($profile);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        return trim($tester->getDisplay());
     }
 
     /** Vorlage ohne node_modules, .astro und dist; node_modules als Symlink. */

@@ -8,6 +8,9 @@
 // BUILD_CONTENT_PATH (Schemas prüft das Gerüst vorher; hier: Text je
 // Sprache, jeder tag höchstens einmal, leistung eines Werkstücks ist eine
 // id aus leistungen.yaml, Bilddatei werkstuecke/bilder/<bild> liegt vor).
+// Liest außerdem angebote/*.yaml (nicht rekursiv; fehlt der Ordner oder ist
+// er leer, entstehen keine privaten Seiten): Dateiname aus a-z, 0-9 und -,
+// Daten als ISO-Datum, Text je Sprache für jeden Posten und den Hinweis.
 // Baut mit Astro (Programm-API, base = BUILD_BASE_PATH) unter
 // BUILD_OUT_DIR je Sprache die Seiten home/<lang>/index.html,
 // leistungen/<lang>/index.html und werkstuecke/<lang>/index.html, das
@@ -15,7 +18,14 @@
 // kontakt/<lang>/gesendet.html, die Fehlerseite fehler/<lang>.html und
 // die 404-Seite error-not-found.<lang>.html, dazu einmal die
 // Sprachauswahl sprachauswahl.html und die Fehlerseite ohne Sprache
-// fehler.html. Die Markierungen für Kontakt-Modul
+// fehler.html, die öffentliche Angebotsseite angebot/<lang>/index.html und
+// die Seite für ein ungültiges Token error-token-invalid.<lang>.html; je
+// Angebot und Sprache die private Seite angebot/privat/<profil>.<lang>.html
+// (angebot/privat/ wird vor jedem Lauf geleert, damit entfernte Angebote
+// nicht bleiben). Die Angebotsdaten gehen nur über das virtuelle Modul
+// virtual:handwerk/angebote an die private Seite, nicht an das Modul
+// virtual:handwerk/site, das Komponenten mit Client-Skript importieren.
+// Die Markierungen für Kontakt-Modul
 // und Laufzeitseiten prüft das Gerüst nach dem Build, nicht dieses
 // Skript. Legt die Assets unter BUILD_PUBLIC_DIR/_astro/ ab und kopiert
 // die Bilder der Werkstücke byte-gleich nach
@@ -41,12 +51,18 @@ import { parse } from 'yaml';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const VIRTUAL_ID = 'virtual:handwerk/site';
+const VIRTUAL_ANGEBOTE_ID = 'virtual:handwerk/angebote';
 const ASSETS = '_astro';
 const START_FILE = 'start.yaml';
 const LEISTUNGEN_FILE = 'leistungen.yaml';
 const OEFFNUNGSZEITEN_FILE = 'oeffnungszeiten.yaml';
 const WERKSTUECKE_DIR = 'werkstuecke';
 const BILDER_DIR = 'bilder';
+const ANGEBOTE_DIR = 'angebote';
+/** Private Seiten unter BUILD_OUT_DIR: angebot/privat/<profil>.<lang>.html. */
+const ANGEBOT_PRIVAT_DIR = join('angebot', 'privat');
+const PROFIL_NAME = /^[a-z0-9-]+$/;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** Ziel der Werkstückbilder unter BUILD_PUBLIC_DIR (public-Ausgabe media/). */
 const MEDIA_WERKSTUECKE = join('media', 'werkstuecke');
 /**
@@ -61,6 +77,8 @@ const PAGES = [
   ['{lang}/kontakt/gesendet/index.html', 'kontakt/{lang}/gesendet.html'],
   ['{lang}/fehler/index.html', 'fehler/{lang}.html'],
   ['{lang}/nicht-gefunden/index.html', 'error-not-found.{lang}.html'],
+  ['{lang}/token-ungueltig/index.html', 'error-token-invalid.{lang}.html'],
+  ['{lang}/angebot/index.html', 'angebot/{lang}/index.html'],
 ];
 /** Einmalige Ausgaben ohne Sprache: Datei unter dist/ → BUILD_OUT_DIR. */
 const SINGLE_PAGES = [
@@ -252,6 +270,75 @@ async function copyBilder(sources, publicDir) {
   }
 }
 
+/**
+ * Angebote: je Datei *.yaml direkt in angebote/ ein Eintrag mit profil aus
+ * dem Dateinamen, sortiert nach Dateiname. Ohne Ordner: keine Angebote.
+ */
+async function readAngebote(contentPath) {
+  const dir = join(contentPath, ANGEBOTE_DIR);
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return [];
+    }
+    throw new BuildError(`${dir}/: nicht lesbar (${error.message})`);
+  }
+  const names = entries
+    .filter(entry => entry.isFile() && entry.name.endsWith('.yaml'))
+    .map(entry => entry.name)
+    .sort();
+  const angebote = [];
+  for (const name of names) {
+    const content = await readContent(dir, name);
+    angebote.push({ ...content, profil: name.slice(0, -'.yaml'.length) });
+  }
+  return angebote;
+}
+
+/** Ein ISO-Datum JJJJ-MM-TT, das es im Kalender gibt. */
+function isCalendarDate(value) {
+  const match = ISO_DATE.exec(String(value));
+  if (match === null) {
+    return false;
+  }
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === String(value)
+  );
+}
+
+/**
+ * Dateiname aus a-z, 0-9 und -, Daten als Kalenderdatum, Text je Sprache
+ * für jeden Posten und den Hinweis (falls vorhanden).
+ */
+function checkAngebote(angebote, langs) {
+  for (const { file, data, profil } of angebote) {
+    if (!PROFIL_NAME.test(profil)) {
+      throw new BuildError(
+        `${file}: Dateiname ${profil}.yaml: nur a-z, 0-9 und - erlaubt`
+      );
+    }
+    for (const field of ['datum', 'gueltig_bis']) {
+      if (!isCalendarDate(data[field])) {
+        throw new BuildError(
+          `${file}: Feld ${field}: kein gültiges Datum (JJJJ-MM-TT)`
+        );
+      }
+    }
+    const fields = listOf({ file, data }, 'posten').map((posten, index) => [
+      `posten[${index}].text`,
+      posten?.text,
+    ]);
+    if (data.hinweis !== undefined) {
+      fields.push(['hinweis', data.hinweis]);
+    }
+    checkTexts(file, fields, langs);
+  }
+}
+
 function checkCopy(langs) {
   for (const lang of langs) {
     if (!existsSync(join(ROOT, 'src', 'copy', `${lang}.ts`))) {
@@ -273,20 +360,48 @@ async function copyPage(dist, source, outDir, target) {
   await cp(page, file);
 }
 
-/** Vite-Plugin: stellt Name, Sprachen und Inhalt als Modul bereit. */
-function sitePlugin(site) {
-  const resolved = `\0${VIRTUAL_ID}`;
+/**
+ * Vite-Plugin: stellt Name, Sprachen und Inhalt als Modul
+ * virtual:handwerk/site bereit, die Angebote getrennt davon als Modul
+ * virtual:handwerk/angebote (nur die private Seite importiert es).
+ */
+function sitePlugin(site, angebote) {
+  const modules = new Map([
+    [VIRTUAL_ID, site],
+    [VIRTUAL_ANGEBOTE_ID, angebote],
+  ]);
   return {
     name: 'handwerk-site',
     resolveId(id) {
-      return id === VIRTUAL_ID ? resolved : undefined;
+      return modules.has(id) ? `\0${id}` : undefined;
     },
     load(id) {
-      return id === resolved
-        ? `export default ${JSON.stringify(site)};`
+      const value = modules.get(id.slice(1));
+      return id.startsWith('\0') && value !== undefined
+        ? `export default ${JSON.stringify(value)};`
         : undefined;
     },
   };
+}
+
+/**
+ * Kopiert je Angebot und Sprache dist/<lang>/angebot/privat/<profil>/
+ * index.html nach BUILD_OUT_DIR/angebot/privat/<profil>.<lang>.html.
+ * Der Ordner wird vorher geleert: Der Befehls-Builder des Gerüsts löscht
+ * nur die in outputs erklärten Dateien, nicht diese zusätzlichen.
+ */
+async function copyPrivatePages(dist, outDir, angebote, langs) {
+  await rm(join(outDir, ANGEBOT_PRIVAT_DIR), { recursive: true, force: true });
+  for (const { profil } of angebote) {
+    for (const lang of langs) {
+      await copyPage(
+        dist,
+        join(lang, 'angebot', 'privat', profil, 'index.html'),
+        outDir,
+        join(ANGEBOT_PRIVAT_DIR, `${profil}.${lang}.html`)
+      );
+    }
+  }
 }
 
 async function main() {
@@ -305,6 +420,8 @@ async function main() {
   checkOeffnungszeiten(oeffnungszeiten, langs);
   const werkstuecke = await readWerkstuecke(contentPath);
   const bilder = checkWerkstuecke(werkstuecke, leistungen, contentPath, langs);
+  const angebote = await readAngebote(contentPath);
+  checkAngebote(angebote, langs);
   checkCopy(langs);
   const site = {
     name: siteName,
@@ -338,7 +455,12 @@ async function main() {
       cacheDir: join(work, 'cache'),
       logLevel: 'warn',
       vite: {
-        plugins: [sitePlugin(site)],
+        plugins: [
+          sitePlugin(
+            site,
+            angebote.map(({ profil, data }) => ({ profil, ...data }))
+          ),
+        ],
       },
     });
 
@@ -354,6 +476,7 @@ async function main() {
     for (const [source, target] of pages) {
       await copyPage(dist, source, outDir, target);
     }
+    await copyPrivatePages(dist, outDir, angebote, langs);
     const assets = join(dist, ASSETS);
     if (!existsSync(assets)) {
       throw new BuildError(`Astro hat keine Assets unter ${ASSETS}/ erzeugt`);

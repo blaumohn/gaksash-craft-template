@@ -69,6 +69,29 @@ export const en = {
       'This page does not exist. The home page may help you further.',
     back: 'Back to the home page',
   },
+  offer: {
+    title: 'Quote',
+    publicIntro:
+      'For larger repairs we send you a quote. It comes with a personal link that contains an access code. Only people who know this link can see the quote.',
+    publicHint:
+      'Did you receive a link and it does not work? Then please get in touch with us.',
+    contact: 'Go to contact',
+    customer: 'Customer',
+    date: 'Date',
+    validUntil: 'Valid until',
+    item: 'Item',
+    quantity: 'Quantity',
+    unitPrice: 'Unit price',
+    amount: 'Amount',
+    total: 'Total',
+    note: 'Note',
+  },
+  tokenInvalid: {
+    title: 'Link not valid',
+    message:
+      'The link is invalid or has expired. Please get in touch with us.',
+    contact: 'Go to contact',
+  },
   langSelect: {
     title: 'Choose a language',
     name: 'English',

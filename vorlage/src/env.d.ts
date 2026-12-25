@@ -52,3 +52,26 @@ declare module 'virtual:handwerk/site' {
   };
   export default site;
 }
+
+/**
+ * Angebote aus angebote/*.yaml. Nur im Frontmatter der privaten Seite
+ * verwenden, nie in Client-Skripten oder an Komponenten mit Client-Skript.
+ */
+declare module 'virtual:handwerk/angebote' {
+  const angebote: {
+    /** Dateiname ohne .yaml, zugleich Token-Profil. */
+    profil: string;
+    kunde: string;
+    /** ISO-Datum JJJJ-MM-TT. */
+    datum: string;
+    gueltig_bis: string;
+    posten: {
+      text: Record<string, string>;
+      menge: number;
+      /** Betrag in Cent, EUR. */
+      einzelpreis: number;
+    }[];
+    hinweis?: Record<string, string>;
+  }[];
+  export default angebote;
+}

@@ -1,0 +1,26 @@
+# Demo-Angebot (erfundenes Schuh-Studio, erfundene Kundin, kein echter Betrieb).
+# Je Datei ein Kostenvoranschlag; der Dateiname ohne .yaml ist das Token-Profil
+# (a-z, 0-9 und -). Beträge in Cent, Währung EUR. Daten in Anführungszeichen,
+# damit sie Text bleiben. Schema: build/schemas/angebot.schema.json
+kunde: Mara Beispiel (erfundene Kundin)
+datum: "2026-12-01"
+gueltig_bis: "2026-12-31"
+posten:
+  - text:
+      de: Absatz erneuern, Paar Halbschuhe
+      en: Heel replacement, pair of derby shoes
+    menge: 2
+    einzelpreis: 2500
+  - text:
+      de: Sohle kleben, Paar Sneaker
+      en: Sole regluing, pair of sneakers
+    menge: 1
+    einzelpreis: 1850
+  - text:
+      de: Reißverschluss ersetzen, Stiefel
+      en: Zipper replacement, boots
+    menge: 1
+    einzelpreis: 3490
+hinweis:
+  de: Alle Angaben sind erfunden und dienen nur der Demo. Der Preis gilt bis zum angegebenen Datum.
+  en: All details are made up and serve as a demo only. The price is valid until the date shown.

@@ -14,16 +14,18 @@ interface Props {
   /** Seitentitel ohne den Anzeigenamen; auf der Startseite weglassen. */
   title?: string;
   description?: string;
+  /** Private Seite: robots noindex. */
+  noindex?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, noindex } = Astro.props;
 const { lang, copy: t } = Astro.locals;
 const fullTitle = title ? `${title} | ${site.name}` : site.name;
 ---
 
 <html lang={lang} class="scrollbar-hide lenis lenis-smooth scroll-pt-16">
   <head>
-    <Meta title={fullTitle} description={description} />
+    <Meta title={fullTitle} description={description} noindex={noindex} />
     <script is:inline>
       // Script to handle dark mode. It will check if the theme is stored in localStorage or if dark theme is preferred by system settings
       if (

@@ -1,0 +1,30 @@
+---
+import MainLayout from '@/layouts/MainLayout.astro';
+import { pageUrl } from '@/lib/format';
+import site from 'virtual:handwerk/site';
+
+/**
+ * Seite für ein ungültiges oder abgelaufenes Token je Sprache aus
+ * BUILD_LANGS. Die Runtime liefert sie als error-token-invalid.<lang>.html
+ * mit Status 403 aus und setzt nichts ein.
+ */
+export function getStaticPaths() {
+  return site.langs.map(lang => ({ params: { lang } }));
+}
+
+const { copy: t } = Astro.locals;
+---
+
+<MainLayout title={t.tokenInvalid.title} noindex>
+  <section class="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <h1 class="text-2xl font-bold text-neutral-800 md:text-4xl dark:text-neutral-200">
+      {t.tokenInvalid.title}
+    </h1>
+    <p class="mt-3 text-neutral-600 dark:text-neutral-400">{t.tokenInvalid.message}</p>
+    <p class="mt-8">
+      <a class="font-bold text-orange-800 hover:underline dark:text-orange-300" href={pageUrl('/kontakt')}>
+        {t.tokenInvalid.contact}
+      </a>
+    </p>
+  </section>
+</MainLayout>

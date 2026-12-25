@@ -69,6 +69,29 @@ export const de = {
       'Diese Seite gibt es nicht. Vielleicht hilft Ihnen die Startseite weiter.',
     back: 'Zur Startseite',
   },
+  offer: {
+    title: 'Angebot',
+    publicIntro:
+      'Für größere Reparaturen schicken wir Ihnen einen Kostenvoranschlag. Sie erhalten dazu einen persönlichen Link mit einem Zugangscode. Nur wer diesen Link kennt, sieht das Angebot.',
+    publicHint:
+      'Haben Sie einen Link erhalten und er funktioniert nicht? Dann melden Sie sich bei uns.',
+    contact: 'Zum Kontakt',
+    customer: 'Kunde',
+    date: 'Datum',
+    validUntil: 'Gültig bis',
+    item: 'Posten',
+    quantity: 'Menge',
+    unitPrice: 'Einzelpreis',
+    amount: 'Betrag',
+    total: 'Summe',
+    note: 'Hinweis',
+  },
+  tokenInvalid: {
+    title: 'Link ungültig',
+    message:
+      'Der Link ist ungültig oder abgelaufen. Bitte melden Sie sich bei uns.',
+    contact: 'Zum Kontakt',
+  },
   langSelect: {
     title: 'Sprache wählen',
     name: 'Deutsch',

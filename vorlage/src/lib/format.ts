@@ -10,6 +10,17 @@ export function formatPrice(cents: number, lang: string): string {
 }
 
 /**
+ * ISO-Datum (JJJJ-MM-TT) je Sprache ausgeschrieben, z. B. de „1. Dezember
+ * 2026“, en „December 1, 2026“; unabhängig von der Zeitzone des Rechners.
+ */
+export function formatDate(iso: string, lang: string): string {
+  return new Intl.DateTimeFormat(lang, {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+/**
  * Weg einer Seite der Site-Definition (z. B. `/leistungen`) mit
  * BUILD_BASE_PATH als Präfix, ohne Schrägstrich am Ende.
  */

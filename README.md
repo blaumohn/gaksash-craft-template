@@ -71,6 +71,35 @@ bauen die Vorlage mit der echten Laufzeit und brauchen daher vorab
 `composer run lint:grenze` prüft die Grenze zwischen öffentlicher und interner
 Laufzeit (Lage `vorlage`); `composer run test` führt sie vor den Tests aus.
 
+## Angebote
+
+Je Kundin oder Kunde gibt es einen privaten Kostenvoranschlag unter
+`/angebot?token=…`. Ohne Token zeigt `/angebot` nur eine Erklärseite, ein
+ungültiges oder abgelaufenes Token ergibt 403 mit einer Fehlerseite.
+
+1. **Datei anlegen:** `vorlage/fixtures/angebote/<profil>.yaml` (Vorlage:
+   `demo-kundin.yaml`; der Name besteht aus `a-z`, `0-9` und `-` und ist
+   zugleich das Token-Profil). Pflichtfelder: `kunde`, `datum`, `gueltig_bis`
+   (ISO-Datum in Anführungszeichen, z. B. `"2026-12-31"`) und `posten` mit
+   `text` je Sprache aus `CONTENT_LANGS`, `menge` (ganze Zahl ab 1) und
+   `einzelpreis` in Cent; `hinweis` je Sprache ist freiwillig. Der Ordner
+   `angebote/` braucht mindestens eine Datei, sonst lehnt die CLI den Build
+   ab.
+2. **Bauen:** `vendor/bin/cli build dev` prüft die Datei gegen
+   `build/schemas/angebot.schema.json` und erzeugt je Sprache die private
+   Seite `angebot/privat/<profil>.<lang>.html` im HTML-Cache. Ein entferntes
+   Angebot verschwindet beim nächsten Build wieder.
+3. **Token ausstellen:** `vendor/bin/cli token dev add <profil> --ttl-days=30`
+   gibt das Token aus; ohne Seite für das Profil meldet der Befehl „hat keine
+   Seite“. Den Link `/angebot?token=<token>` schickt man der Kundin oder dem
+   Kunden.
+4. **Veröffentlichen:** `vendor/bin/cli publish <pipeline>` baut und lädt die
+   Seiten ohne Deploy auf den Host; danach das Token dort ausstellen (`token
+   <pipeline> add <profil>`).
+
+Die Angebotsdaten stehen nur in der privaten Seite, nie in `public/`, in
+Skripten oder auf öffentlichen Seiten. Alle Daten der Demo sind erfunden.
+
 ## Eigene Instanz
 
 - **Werte:** `pipeline-config/dev.yaml`, `preview.yaml` und `prod.yaml`
