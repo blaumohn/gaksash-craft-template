@@ -102,7 +102,7 @@ scripts or on public pages. All demo data is made up.
 
 - `cli publish` removes HTML pages from the host that are no longer in the
   build: a quote removed locally is then no longer reachable, even with a
-  valid token. This applies from the runtime version with this change; after
+  valid token. This applies from gaksash-runtime 637cec3 onwards; after
   `composer update blaumohn/gaksash-runtime` deploy once. Additionally, the
   profile's token can be blocked on the host, e.g. to block a quote at once:
   `vendor/bin/cli token <pipeline> list <profile>` shows the grants,
@@ -137,10 +137,14 @@ The module `vorlage/php/Runtime/AngebotModule.php` (declared in
   for it yet; put the task file `var/tasks/<timestamp>-angebot_status.ini`
   (`[task]`, `type=angebot_status`, `task_id=<id>`) on the host, call
   `/tasks/dispatch` and read `var/tasks/results/<id>.result`.
-- The markers do not survive a deploy: every deploy starts with an empty
-  `var/state/angebote`. `angebot_status` then no longer lists earlier
-  acceptances, and accepting again sends a second mail. The mail is the
-  binding proof of an acceptance, so keep it.
+- The markers survive a deploy: a following deploy copies
+  `var/state/angebote` into the new app folder. `angebot_status` keeps listing
+  earlier acceptances, and accepting again sends no second mail. This applies
+  with the CLI from commit f7f767e (after `composer update
+  blaumohn/gaksash-cli`); on the first deploy with this CLI the existing
+  markers are already carried over.
+- One gap remains: an acceptance made exactly between the copy and the switch
+  can be lost. The mail is the binding proof of an acceptance, so keep it.
 
 ## Your own instance
 

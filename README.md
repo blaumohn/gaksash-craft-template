@@ -104,7 +104,7 @@ Skripten oder auf öffentlichen Seiten. Alle Daten der Demo sind erfunden.
 
 - `cli publish` entfernt auf dem Host HTML-Seiten, die nicht mehr im Build
   sind: Ein lokal entferntes Angebot ist danach auch mit gültigem Token nicht
-  mehr abrufbar. Das gilt ab dem Laufzeit-Stand mit dieser Änderung; nach
+  mehr abrufbar. Das gilt ab gaksash-runtime 637cec3; nach
   `composer update blaumohn/gaksash-runtime` einmal deployen. Zusätzlich lässt
   sich das Token des Profils auf dem Host sperren, etwa um ein Angebot sofort
   zu sperren: `vendor/bin/cli token <pipeline> list <profil>` zeigt die
@@ -141,11 +141,15 @@ Das Modul `vorlage/php/Runtime/AngebotModule.php` (erklärt in
   `var/tasks/<Zeitstempel>-angebot_status.ini` (`[task]`, `type=angebot_status`,
   `task_id=<Kennung>`) legt man auf dem Host ab, ruft `/tasks/dispatch` auf und
   liest `var/tasks/results/<Kennung>.result`.
-- Die Markierungen bleiben bei einem Deploy nicht erhalten: Jeder Deploy
-  beginnt mit leerem `var/state/angebote`. `angebot_status` nennt frühere
-  Annahmen danach nicht mehr, und eine erneute Annahme sendet eine zweite
-  Mail. Der verbindliche Nachweis einer Annahme ist die Mail; sie daher
-  aufbewahren.
+- Die Markierungen überstehen einen Deploy: Ein Folge-Deploy übernimmt
+  `var/state/angebote` in den neuen App-Ordner. `angebot_status` nennt frühere
+  Annahmen weiter, und eine erneute Annahme sendet keine zweite Mail. Das gilt
+  mit der CLI ab Commit f7f767e (nach `composer update
+  blaumohn/gaksash-cli`); beim ersten Deploy mit dieser CLI werden die
+  vorhandenen Markierungen schon übernommen.
+- Eine Lücke bleibt: Eine Annahme genau zwischen Übernahme und Wechsel kann
+  verloren gehen. Der verbindliche Nachweis einer Annahme ist die Mail; sie
+  daher aufbewahren.
 
 ## Eigene Instanz
 
