@@ -100,11 +100,14 @@ scripts or on public pages. All demo data is made up.
 
 **Notes on publishing**
 
-- `cli publish` only copies and deletes nothing on the host: a quote removed
-  locally stays reachable there with a valid token. So block the profile's
-  token on the host: `vendor/bin/cli token <pipeline> list <profile>` shows the
-  grants, `vendor/bin/cli token <pipeline> revoke <profile>
-  <hash-prefix-or-label>` removes them.
+- `cli publish` removes HTML pages from the host that are no longer in the
+  build: a quote removed locally is then no longer reachable, even with a
+  valid token. This applies from the runtime version with this change; after
+  `composer update blaumohn/gaksash-runtime` deploy once. Additionally, the
+  profile's token can be blocked on the host, e.g. to block a quote at once:
+  `vendor/bin/cli token <pipeline> list <profile>` shows the grants,
+  `vendor/bin/cli token <pipeline> revoke <profile> <hash-prefix-or-label>`
+  removes them.
 - An existing `hinweis` (note) needs a text in every language from
   `CONTENT_LANGS`, otherwise the build aborts.
 
@@ -198,8 +201,10 @@ then takes the secret, otherwise the variable. Passwords (`SMTP_PASS`,
 **Differences:** `preview` already brings `SITE_NAME`, `CONTENT_PATH` and
 `CONTENT_LANGS` (demo content). For `prod` set these three in the `prod`
 environment yourself, `SITE_NAME` as a variable. Each environment also needs
-its own target folder: set `SFTP_SERVER_DIR` in `preview` and in `prod` to
-separate folders, otherwise one deploy overwrites the other.
+its own target folder: `SFTP_SERVER_DIR` may be the same in `preview` and
+`prod` (e.g. `/`) if each environment has its own SFTP user with its own start
+folder. Only with the same user are separate folders needed, otherwise one
+deploy overwrites the other.
 
 **Missing required value:** If a value the pipeline requires is missing, the
 deploy aborts in the Setup step before anything is uploaded, and names the

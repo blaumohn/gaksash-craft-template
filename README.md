@@ -102,11 +102,14 @@ Skripten oder auf öffentlichen Seiten. Alle Daten der Demo sind erfunden.
 
 **Hinweise zum Veröffentlichen**
 
-- `cli publish` kopiert nur und löscht auf dem Host nichts: Ein lokal
-  entferntes Angebot bleibt dort mit gültigem Token abrufbar. Daher das Token
-  des Profils auf dem Host sperren: `vendor/bin/cli token <pipeline> list
-  <profil>` zeigt die Freigaben, `vendor/bin/cli token <pipeline> revoke
-  <profil> <hash-präfix-oder-label>` entfernt sie.
+- `cli publish` entfernt auf dem Host HTML-Seiten, die nicht mehr im Build
+  sind: Ein lokal entferntes Angebot ist danach auch mit gültigem Token nicht
+  mehr abrufbar. Das gilt ab dem Laufzeit-Stand mit dieser Änderung; nach
+  `composer update blaumohn/gaksash-runtime` einmal deployen. Zusätzlich lässt
+  sich das Token des Profils auf dem Host sperren, etwa um ein Angebot sofort
+  zu sperren: `vendor/bin/cli token <pipeline> list <profil>` zeigt die
+  Freigaben, `vendor/bin/cli token <pipeline> revoke <profil>
+  <hash-präfix-oder-label>` entfernt sie.
 - Ein vorhandener `hinweis` braucht einen Text in jeder Sprache aus
   `CONTENT_LANGS`, sonst bricht der Build ab.
 
@@ -202,8 +205,10 @@ Workflow nimmt dann das Geheimnis, sonst die Variable. Passwörter
 **Unterschiede:** `preview` bringt `SITE_NAME`, `CONTENT_PATH` und
 `CONTENT_LANGS` (Demo-Inhalt) schon mit. Für `prod` setzt man diese drei in
 der Umgebung `prod` selbst, `SITE_NAME` als Variable. Außerdem braucht jede
-Umgebung einen eigenen Zielordner: `SFTP_SERVER_DIR` in `preview` und in
-`prod` auf getrennte Ordner legen, sonst überschreibt ein Deploy den anderen.
+Umgebung einen eigenen Zielordner: `SFTP_SERVER_DIR` darf in `preview` und
+`prod` gleich sein (z. B. `/`), wenn jede Umgebung einen eigenen
+SFTP-Benutzer mit eigenem Startordner hat. Nur bei gleichem Benutzer braucht
+es getrennte Ordner, sonst überschreibt ein Deploy den anderen.
 
 **Fehlender Pflichtwert:** Fehlt ein Wert, den die Pipeline verlangt, bricht
 der Deploy im Schritt Setup ab, bevor etwas hochgeladen wird, und nennt den
