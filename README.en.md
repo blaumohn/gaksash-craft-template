@@ -16,13 +16,15 @@ values; the runtime (`blaumohn/gaksash-runtime`) and the CLI
 - Node.js and npm (Astro build; `cli setup dev` installs the packages under
   `vorlage/`)
 - Python 3 for `cli setup dev`
-- While `gaksash-cli` and `gaksash-runtime` are not on GitHub yet: a local
-  folder for each package, given in `GAKSASH_CLI_PATH` and
-  `GAKSASH_RUNTIME_PATH`.
+- For work on the CLI or the runtime (optional): a local folder for each
+  package, given in `GAKSASH_CLI_PATH` and `GAKSASH_RUNTIME_PATH`. Without
+  them Composer fetches both from GitHub.
 
 ## Quick start
 
-Build the demo locally:
+Build the demo locally (here with local sources for CLI and runtime; without
+them drop the two `export` lines and `php scripts/lokale-quellen.php`, and run
+`composer install` without `COMPOSER=…`):
 
 ```bash
 git clone "$REPLACE_WITH_REPOSITORY_URL" gaksash-craft-template
@@ -51,9 +53,8 @@ vendor/bin/cli start dev
 
 The demo then runs at <http://127.0.0.1:8080/>.
 
-Note: There is deliberately no `composer.lock`. It appears once both
-framework repos are on GitHub and `composer install` runs without local
-sources.
+Note: There is deliberately no `composer.lock`; `composer install` resolves
+the packages when it runs.
 
 ## Tests
 
@@ -92,12 +93,53 @@ the Docker container of the CLI package:
 composer run ci:dev
 ```
 
-`composer run ci:preview` starts the preview run. As long as `gaksash-cli`
-and `gaksash-runtime` are not on GitHub, the local sources are required (see
-Requirements); only after that does `composer install` work in the
-container without them.
+`composer run ci:preview` starts the preview run. The container fetches the
+packages from GitHub as given in `composer.json`; `composer.lokal.json` has no
+effect there.
 
 ## Deploy
 
-Deploying through GitHub environments comes in a later step (`cli deploy`);
-there are no instructions for it here yet.
+A push to the `preview` or `prod` branch starts
+`.github/workflows/deploy.yml`; the workflow calls `vendor/bin/cli deploy`
+with the branch name. It can also be started by hand (`workflow_dispatch`)
+and then counts as a first deploy. The file comes from the CLI package and is
+not edited by hand.
+
+**Set-up:**
+
+1. In GitHub under *Settings → Environments* create the environments
+   `preview` and `prod` (named like the branches).
+2. In each environment set the values: secrets under *Secrets*, the rest
+   under *Variables*.
+
+**Values per environment:** What `pipeline-config/preview.yaml` and
+`prod.yaml` already set is not needed on GitHub. Still missing:
+
+- Variables: `APP_ROOT_URL`, `MAIL_TO_EMAIL`, `SMTP_HOST`, `SMTP_USER`,
+  `SMTP_FROM_EMAIL`, `SFTP_SERVER_DIR`.
+- Secrets: `SMTP_PASS`, `SFTP_HOST`, `SFTP_USER`, `SFTP_PASS`,
+  `SSH_KNOWN_HOST_LINE`.
+
+Hosts, users, target and addresses (`SMTP_HOST`, `SMTP_USER`,
+`SMTP_FROM_EMAIL`, `MAIL_TO_EMAIL`, `SFTP_HOST`, `SFTP_USER`,
+`SFTP_SERVER_DIR`, `SSH_KNOWN_HOST_LINE`) may also be secrets; the workflow
+then takes the secret, otherwise the variable. Passwords (`SMTP_PASS`,
+`SFTP_PASS`) are secrets only.
+
+**Differences:** `preview` already brings `SITE_NAME`, `CONTENT_PATH` and
+`CONTENT_LANGS` (demo content). For `prod` set these three in the `prod`
+environment yourself, `SITE_NAME` as a variable. Each environment also needs
+its own target folder: set `SFTP_SERVER_DIR` in `preview` and in `prod` to
+separate folders, otherwise one deploy overwrites the other.
+
+**Missing required value:** If a value the pipeline requires is missing, the
+deploy aborts in the Setup step before anything is uploaded, and names the
+value.
+
+**Refreshing the workflow:** After updating the CLI (`composer update
+blaumohn/gaksash-cli`) copy the template again and commit the change:
+
+```bash
+cp vendor/blaumohn/gaksash-cli/src/resources/github/deploy.yml \
+  .github/workflows/deploy.yml
+```
