@@ -3,12 +3,17 @@
 # (Sprachauswahl, Fehlerseiten) ohne Twig. Alle Artefakte baut build.mjs.
 # Schema: src/resources/schemas/site.schema.json
 # (im Paket blaumohn/gaksash-runtime)
+# PHP der Vorlage zur Laufzeit (Deploy-Bündel); autoload.php lädt es.
+runtime_php: php/Runtime
 modules:
   - module: contact
     path: /kontakt
     view: html
     form: kontakt/{lang}/index.html
     sent: kontakt/{lang}/gesendet.html
+  # Angebot annehmen (POST); der Pfad ist keine Seite.
+  - module: Vorlage\Handwerk\Runtime\AngebotModule
+    path: /angebot/annehmen
 views:
   lang_select: sprachauswahl.html
   error: fehler/{lang}.html

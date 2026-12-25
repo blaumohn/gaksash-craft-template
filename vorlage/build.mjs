@@ -18,8 +18,9 @@
 // kontakt/<lang>/gesendet.html, die Fehlerseite fehler/<lang>.html und
 // die 404-Seite error-not-found.<lang>.html, dazu einmal die
 // Sprachauswahl sprachauswahl.html und die Fehlerseite ohne Sprache
-// fehler.html, die öffentliche Angebotsseite angebot/<lang>/index.html und
-// die Seite für ein ungültiges Token error-token-invalid.<lang>.html; je
+// fehler.html, die öffentliche Angebotsseite angebot/<lang>/index.html, die
+// Bestätigung angebot/<lang>/angenommen.html (Laufzeit-Modul Angebot
+// annehmen) und die Seite für ein ungültiges Token error-token-invalid.<lang>.html; je
 // Angebot und Sprache die private Seite angebot/privat/<profil>.<lang>.html
 // (angebot/privat/ wird vor jedem Lauf geleert, damit entfernte Angebote
 // nicht bleiben). Die Angebotsdaten gehen nur über das virtuelle Modul
@@ -79,6 +80,7 @@ const PAGES = [
   ['{lang}/nicht-gefunden/index.html', 'error-not-found.{lang}.html'],
   ['{lang}/token-ungueltig/index.html', 'error-token-invalid.{lang}.html'],
   ['{lang}/angebot/index.html', 'angebot/{lang}/index.html'],
+  ['{lang}/angebot/angenommen/index.html', 'angebot/{lang}/angenommen.html'],
 ];
 /** Einmalige Ausgaben ohne Sprache: Datei unter dist/ → BUILD_OUT_DIR. */
 const SINGLE_PAGES = [

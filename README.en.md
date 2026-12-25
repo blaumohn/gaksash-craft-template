@@ -98,6 +98,47 @@ Each customer gets a private quote at `/angebot?token=…`. Without a token,
 The quote data only appears in the private page, never in `public/`, in
 scripts or on public pages. All demo data is made up.
 
+**Notes on publishing**
+
+- `cli publish` only copies and deletes nothing on the host: a quote removed
+  locally stays reachable there with a valid token. So block the profile's
+  token on the host: `vendor/bin/cli token <pipeline> list <profile>` shows the
+  grants, `vendor/bin/cli token <pipeline> revoke <profile>
+  <hash-prefix-or-label>` removes them.
+- An existing `hinweis` (note) needs a text in every language from
+  `CONTENT_LANGS`, otherwise the build aborts.
+
+### Accepting a quote online
+
+The private page has an "Accept quote" button. It sends a form by POST to
+`/angebot/annehmen`; a small script appends the token and language of the
+current address to the target (the finished page does not know the token).
+Without JavaScript the form stays hidden; the page shows a hint per language
+and the way to the contact page.
+
+The module `vorlage/php/Runtime/AngebotModule.php` (declared in
+`vorlage/build/site.yaml`) only uses public names of the runtime:
+
+- The request needs a valid token (otherwise 403 with the error page) and a
+  profile with a private page; the rate limit is `CONTACT_MAX_POST` per
+  `RATE_LIMIT_WINDOW_SECONDS` (above that: 429).
+- On the first acceptance a mail goes to `MAIL_TO_EMAIL` with the profile and
+  the time; then the marker `var/state/angebote/<profile>.angenommen` is
+  written. The answer is the confirmation `angebot/<lang>/angenommen.html`. A
+  second acceptance shows the same confirmation without another mail.
+- If the mail fails, no marker is written; the customer sees an error page
+  (500) and can try again, and the error is in the log.
+- Operations see the state in the files under `var/state/angebote/` in the
+  active app folder on the host, or through the task `angebot_status`: it
+  returns the accepted profiles, sorted, one per line. The CLI has no command
+  for it yet; put the task file `var/tasks/<timestamp>-angebot_status.ini`
+  (`[task]`, `type=angebot_status`, `task_id=<id>`) on the host, call
+  `/tasks/dispatch` and read `var/tasks/results/<id>.result`.
+- The markers do not survive a deploy: every deploy starts with an empty
+  `var/state/angebote`. `angebot_status` then no longer lists earlier
+  acceptances, and accepting again sends a second mail. The mail is the
+  binding proof of an acceptance, so keep it.
+
 ## Your own instance
 
 - **Values:** `pipeline-config/dev.yaml`, `preview.yaml` and `prod.yaml`

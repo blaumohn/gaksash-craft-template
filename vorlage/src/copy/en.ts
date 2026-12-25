@@ -85,6 +85,17 @@ export const en = {
     amount: 'Amount',
     total: 'Total',
     note: 'Note',
+    acceptTitle: 'Accept the quote',
+    acceptText:
+      'One click accepts this quote. We are notified and will get back to you.',
+    acceptButton: 'Accept quote',
+    acceptNoscript:
+      'Without JavaScript you cannot accept the quote here. Please write to us through the contact page and say that you accept the quote.',
+  },
+  accepted: {
+    title: 'Quote accepted',
+    message: 'Thank you, your quote is accepted. We will get back to you.',
+    back: 'Back to the home page',
   },
   tokenInvalid: {
     title: 'Link not valid',

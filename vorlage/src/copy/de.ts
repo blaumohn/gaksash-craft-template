@@ -85,6 +85,18 @@ export const de = {
     amount: 'Betrag',
     total: 'Summe',
     note: 'Hinweis',
+    acceptTitle: 'Angebot annehmen',
+    acceptText:
+      'Mit einem Klick nehmen Sie dieses Angebot an. Wir bekommen dann Bescheid und melden uns bei Ihnen.',
+    acceptButton: 'Angebot annehmen',
+    acceptNoscript:
+      'Ohne JavaScript können Sie das Angebot hier nicht annehmen. Schreiben Sie uns stattdessen über den Kontakt, dass Sie das Angebot annehmen.',
+  },
+  accepted: {
+    title: 'Angebot angenommen',
+    message:
+      'Vielen Dank, Ihr Angebot ist angenommen. Wir melden uns bei Ihnen.',
+    back: 'Zur Startseite',
   },
   tokenInvalid: {
     title: 'Link ungültig',

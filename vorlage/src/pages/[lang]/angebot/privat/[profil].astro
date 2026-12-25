@@ -1,13 +1,13 @@
 ---
 import MainLayout from '@/layouts/MainLayout.astro';
-import { formatDate, formatPrice } from '@/lib/format';
+import { formatDate, formatPrice, pageUrl } from '@/lib/format';
 import angebote from 'virtual:handwerk/angebote';
 import site from 'virtual:handwerk/site';
 
 /**
  * Private Angebotsseite je Angebot und Sprache aus BUILD_LANGS. Die
  * Angebotsdaten stehen nur in diesem Frontmatter und im fertigen HTML;
- * die Seite hat kein Client-Skript, das sie bekäme. Die Runtime liefert
+ * das Inline-Skript des Annehmen-Formulars trägt keine Angebotsdaten. Die Runtime liefert
  * sie nur mit gültigem Token (angebot/privat/<profil>.<lang>.html).
  */
 export function getStaticPaths() {
@@ -73,5 +73,35 @@ const total = angebot.posten.reduce(
         <span data-offer-note>{angebot.hinweis[lang]}</span>
       </p>
     )}
+    <section class="mt-10" aria-labelledby="angebot-annehmen">
+      <h2 id="angebot-annehmen" class="text-xl font-bold text-neutral-800 dark:text-neutral-200">
+        {t.offer.acceptTitle}
+      </h2>
+      <p class="mt-3 text-neutral-600 dark:text-neutral-400">{t.offer.acceptText}</p>
+      <form method="post" action={pageUrl('/angebot/annehmen')} data-offer-accept hidden class="mt-4">
+        <button
+          type="submit"
+          class="rounded-lg bg-yellow-400 px-5 py-3 font-bold text-neutral-800 hover:bg-yellow-300"
+        >
+          {t.offer.acceptButton}
+        </button>
+      </form>
+      <noscript>
+        <p class="mt-4 text-neutral-600 dark:text-neutral-400" data-offer-noscript>
+          {t.offer.acceptNoscript}
+          <a class="font-bold text-orange-800 hover:underline dark:text-orange-300" href={pageUrl('/kontakt')}>
+            {t.offer.contact}
+          </a>
+        </p>
+      </noscript>
+      <script is:inline>
+        // Die Seite kennt das Token nicht: Die Abfrage der Adresse (token,
+        // lang) geht mit dem Formular an die Runtime.
+        document.querySelectorAll('form[data-offer-accept]').forEach(function (form) {
+          form.setAttribute('action', form.getAttribute('action') + window.location.search);
+          form.hidden = false;
+        });
+      </script>
+    </section>
   </section>
 </MainLayout>

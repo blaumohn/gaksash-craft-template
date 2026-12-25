@@ -31,6 +31,7 @@ final class HandwerkBuildPlanTest extends TestCase
 
         foreach ([
             'angebot/{lang}/index.html',
+            'angebot/{lang}/angenommen.html',
             'error-token-invalid.{lang}.html',
         ] as $output) {
             self::assertContains($output, $command['outputs']);
@@ -38,6 +39,24 @@ final class HandwerkBuildPlanTest extends TestCase
         self::assertContains(
             ['schema' => 'angebot.schema.json', 'content' => 'angebote/'],
             $command['schemas']
+        );
+    }
+
+    public function testSiteDeclaresAcceptModuleOutsideAnyPage(): void
+    {
+        $site = Yaml::parseFile(VORLAGE_ROOT . '/build/site.yaml');
+
+        self::assertSame('php/Runtime', $site['runtime_php']);
+        self::assertContains(
+            [
+                'module' => 'Vorlage\\Handwerk\\Runtime\\AngebotModule',
+                'path' => '/angebot/annehmen',
+            ],
+            $site['modules']
+        );
+        self::assertNotContains(
+            '/angebot/annehmen',
+            array_column($site['pages'], 'path')
         );
     }
 

@@ -100,6 +100,50 @@ ungültiges oder abgelaufenes Token ergibt 403 mit einer Fehlerseite.
 Die Angebotsdaten stehen nur in der privaten Seite, nie in `public/`, in
 Skripten oder auf öffentlichen Seiten. Alle Daten der Demo sind erfunden.
 
+**Hinweise zum Veröffentlichen**
+
+- `cli publish` kopiert nur und löscht auf dem Host nichts: Ein lokal
+  entferntes Angebot bleibt dort mit gültigem Token abrufbar. Daher das Token
+  des Profils auf dem Host sperren: `vendor/bin/cli token <pipeline> list
+  <profil>` zeigt die Freigaben, `vendor/bin/cli token <pipeline> revoke
+  <profil> <hash-präfix-oder-label>` entfernt sie.
+- Ein vorhandener `hinweis` braucht einen Text in jeder Sprache aus
+  `CONTENT_LANGS`, sonst bricht der Build ab.
+
+### Angebot online annehmen
+
+Auf der privaten Seite steht ein Knopf „Angebot annehmen“. Er sendet ein
+Formular per POST an `/angebot/annehmen`; ein kleines Skript hängt dafür
+Token und Sprache der aktuellen Adresse an das Ziel an (die fertige Seite
+kennt das Token nicht). Ohne JavaScript bleibt das Formular verborgen, die
+Seite zeigt je Sprache einen Hinweis und den Weg zum Kontakt.
+
+Das Modul `vorlage/php/Runtime/AngebotModule.php` (erklärt in
+`vorlage/build/site.yaml`) nutzt nur öffentliche Namen der Laufzeit:
+
+- Die Anfrage braucht ein gültiges Token (sonst 403 mit der Fehlerseite) und
+  ein Profil mit privater Seite; die Ratengrenze ist `CONTACT_MAX_POST` je
+  `RATE_LIMIT_WINDOW_SECONDS` (darüber 429).
+- Bei der ersten Annahme geht eine Mail an `MAIL_TO_EMAIL` mit Profil und
+  Zeitpunkt; danach entsteht die Markierung
+  `var/state/angebote/<profil>.angenommen`. Die Antwort ist die Bestätigung
+  `angebot/<lang>/angenommen.html`. Eine zweite Annahme zeigt dieselbe
+  Bestätigung ohne weitere Mail.
+- Scheitert die Mail, entsteht keine Markierung; die Kundin sieht eine
+  Fehlerseite (500) und kann es erneut versuchen, der Fehler steht im Log.
+- Den Stand sieht der Betrieb an den Dateien in `var/state/angebote/` im
+  aktiven App-Ordner des Hosts oder über die Aufgabe `angebot_status`: Sie
+  liefert die angenommenen Profile, sortiert, eines je Zeile. Die CLI hat dafür
+  noch keinen Befehl; die Aufgabendatei
+  `var/tasks/<Zeitstempel>-angebot_status.ini` (`[task]`, `type=angebot_status`,
+  `task_id=<Kennung>`) legt man auf dem Host ab, ruft `/tasks/dispatch` auf und
+  liest `var/tasks/results/<Kennung>.result`.
+- Die Markierungen bleiben bei einem Deploy nicht erhalten: Jeder Deploy
+  beginnt mit leerem `var/state/angebote`. `angebot_status` nennt frühere
+  Annahmen danach nicht mehr, und eine erneute Annahme sendet eine zweite
+  Mail. Der verbindliche Nachweis einer Annahme ist die Mail; sie daher
+  aufbewahren.
+
 ## Eigene Instanz
 
 - **Werte:** `pipeline-config/dev.yaml`, `preview.yaml` und `prod.yaml`

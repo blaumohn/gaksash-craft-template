@@ -34,7 +34,10 @@ use Symfony\Component\Yaml\Yaml;
  * MAIL_STDOUT der Pipeline dev ersetzt den Versand. Das Angebot
  * (/angebot) ist eine Token-Seite: Token stellt der Befehl token der CLI
  * aus; ohne Token liefert die Runtime die öffentliche Seite, mit
- * ungültigem Token 403 mit der Fehlerseite der Vorlage.
+ * ungültigem Token 403 mit der Fehlerseite der Vorlage. Das Modul
+ * Angebot annehmen (POST /angebot/annehmen) prüft ein SMTP-Empfänger im
+ * Test (tests/Support/smtp-sink.php), weil MAIL_STDOUT unter PHPUnit
+ * nichts ausgibt.
  */
 final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 {
@@ -45,6 +48,12 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
     private const LANGS = ['de', 'en'];
     private const FIELDS = 'name email telefon message';
     private const OFFER = 'demo-kundin';
+    private const ACCEPT_PATH = '/angebot/annehmen';
+    private const SINK = __DIR__ . '/../Support/smtp-sink.php';
+
+    /** @var resource|null Prozess des SMTP-Empfängers */
+    private $sink = null;
+    private string $mailDir = '';
 
     /** Ordner mit var/cache/html und public/ des Builds der Klasse. */
     private static ?string $snapshot = null;
@@ -96,6 +105,7 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
 
     protected function tearDown(): void
     {
+        $this->stopSink();
         // removeDir folgt Symlinks: node_modules der Vorlage im Repo
         // darf nicht mitgelöscht werden.
         if (isset($this->root)) {
@@ -592,6 +602,219 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         );
     }
 
+    #[DataProvider('langs')]
+    public function testAcceptWithValidTokenConfirmsAndMailsOnce(
+        string $lang
+    ): void {
+        $this->startSink();
+        $token = $this->issueToken(self::OFFER);
+
+        $response = $this->accept($lang, $token, '203.0.113.80');
+
+        self::assertSame(200, $response->getStatusCode());
+        $body = (string) $response->getBody();
+        self::assertStringEqualsFile(
+            $this->html("angebot/{$lang}/angenommen.html"),
+            $body
+        );
+        $xpath = $this->xpath($response);
+        self::assertSame($lang, $this->attr($xpath, '//html', 'lang'));
+        $this->element($xpath, '//*[@data-offer-accepted]');
+        self::assertStringNotContainsString($this->offer()['kunde'], $body);
+        self::assertFileExists($this->marker(self::OFFER));
+        $mails = $this->mails();
+        self::assertCount(1, $mails);
+        self::assertStringContainsString('To: kontakt@beispiel.de', $mails[0]);
+        self::assertStringContainsString('Profil: ' . self::OFFER, $mails[0]);
+        self::assertSame(
+            1,
+            preg_match('/Zeitpunkt: (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)/', $mails[0], $time)
+        );
+        self::assertSame(
+            $time[1] . "\n",
+            file_get_contents($this->marker(self::OFFER))
+        );
+    }
+
+    public function testSecondAcceptAnswersSameConfirmationWithoutMail(): void
+    {
+        $this->startSink();
+        $token = $this->issueToken(self::OFFER);
+
+        $first = $this->accept('de', $token, '203.0.113.81');
+        $second = $this->accept('de', $token, '203.0.113.82');
+
+        self::assertSame(200, $second->getStatusCode());
+        self::assertSame((string) $first->getBody(), (string) $second->getBody());
+        self::assertCount(1, $this->mails());
+    }
+
+    #[DataProvider('langs')]
+    public function testAcceptWithoutOrWithInvalidTokenAnswers403(
+        string $lang
+    ): void {
+        $this->startSink();
+        $expired = $this->buildTokenService()->add(self::OFFER, time() - 10);
+
+        foreach (['', 'falsch', $expired] as $index => $token) {
+            $response = $this->accept($lang, $token, '203.0.113.9' . $index);
+
+            self::assertSame(403, $response->getStatusCode());
+            self::assertStringEqualsFile(
+                $this->html("error-token-invalid.{$lang}.html"),
+                (string) $response->getBody()
+            );
+        }
+        self::assertSame([], $this->markers());
+        self::assertSame([], $this->mails());
+    }
+
+    public function testAcceptWithoutTokenParameterAnswers403(): void
+    {
+        $this->startSink();
+
+        $response = $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest(
+                    'POST',
+                    self::ACCEPT_PATH . '?lang=de',
+                    ['REMOTE_ADDR' => '203.0.113.83']
+                )
+        );
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame([], $this->markers());
+        self::assertSame([], $this->mails());
+    }
+
+    public function testTokenOfProfileWithoutOfferAcceptsNothing(): void
+    {
+        $this->startSink();
+        $token = $this->buildTokenService()->add('keine-seite', null);
+
+        $response = $this->accept('de', $token, '203.0.113.84');
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertStringEqualsFile(
+            $this->html('error-token-invalid.de.html'),
+            (string) $response->getBody()
+        );
+        self::assertSame([], $this->markers());
+        self::assertSame([], $this->mails());
+    }
+
+    public function testAcceptAboveRateLimitAnswers429(): void
+    {
+        $this->startSink();
+        $token = $this->issueToken(self::OFFER);
+        $limit = (int) (new ConfigCompiled($this->root))
+            ->get('CONTACT_MAX_POST');
+        self::assertGreaterThan(0, $limit);
+
+        for ($i = 1; $i <= $limit; $i++) {
+            $response = $this->accept('en', $token, '203.0.113.85');
+            self::assertSame(200, $response->getStatusCode());
+        }
+        $response = $this->accept('en', $token, '203.0.113.85');
+
+        self::assertSame(429, $response->getStatusCode());
+        $messages = $this->messages();
+        self::assertSame(
+            $messages->text('rate_limited_title', 'en'),
+            $this->text($this->xpath($response), '//*[@data-error-title]')
+        );
+        self::assertCount(1, $this->mails());
+        // Eine andere Absenderadresse hat ihr eigenes Fenster.
+        $other = $this->accept('en', $token, '203.0.113.86');
+        self::assertSame(200, $other->getStatusCode());
+    }
+
+    public function testFailedMailLeavesNoMarkerAndRetryWorks(): void
+    {
+        $token = $this->issueToken(self::OFFER);
+        // Nichts lauscht auf Port 1: PHPMailer scheitert sofort.
+        $this->useSmtp(1);
+
+        $failed = $this->accept('de', $token, '203.0.113.87');
+
+        self::assertSame(500, $failed->getStatusCode());
+        self::assertNotSame(
+            (string) file_get_contents($this->html('angebot/de/angenommen.html')),
+            (string) $failed->getBody()
+        );
+        self::assertSame([], $this->markers());
+        self::assertStringContainsString(
+            'Angebot annehmen: Mail nicht gesendet',
+            $this->logs()
+        );
+
+        $this->startSink();
+        $retry = $this->accept('de', $token, '203.0.113.87');
+
+        self::assertSame(200, $retry->getStatusCode());
+        self::assertSame([self::OFFER], $this->markers());
+        self::assertCount(1, $this->mails());
+    }
+
+    public function testTaskAngebotStatusListsAcceptedProfilesSorted(): void
+    {
+        $this->startSink();
+        $token = $this->issueToken(self::OFFER);
+        $tasks = $this->root . '/var/tasks';
+        self::assertDirectoryDoesNotExist($this->root . '/var/state/angebote');
+        $this->dispatchStatus($tasks, 'leer');
+        self::assertSame(
+            'ok',
+            file_get_contents($tasks . '/results/leer.result')
+        );
+
+        $this->accept('de', $token, '203.0.113.88');
+        // Ein zweites Angebot früherer Reihenfolge.
+        file_put_contents(
+            $this->marker('anna'),
+            "2026-01-01T00:00:00Z\n"
+        );
+        $this->dispatchStatus($tasks, 'belegt');
+
+        self::assertSame(
+            "ok\nanna\n" . self::OFFER,
+            file_get_contents($tasks . '/results/belegt.result')
+        );
+    }
+
+    #[DataProvider('langs')]
+    public function testPrivatePageFormPostsToRuntimeAndHintsWithoutScript(
+        string $lang
+    ): void {
+        $token = $this->issueToken(self::OFFER);
+
+        $response = $this->get(
+            "/angebot?lang={$lang}&token=" . urlencode($token)
+        );
+
+        $xpath = $this->xpath($response);
+        $form = '//form[@data-offer-accept]';
+        self::assertSame('post', $this->attr($xpath, $form, 'method'));
+        self::assertSame(
+            self::ACCEPT_PATH,
+            $this->attr($xpath, $form, 'action')
+        );
+        $script = $this->text($xpath, '//section//script');
+        self::assertStringContainsString('window.location.search', $script);
+        foreach ([self::OFFER, $this->offer()['kunde'], 'token='] as $secret) {
+            self::assertStringNotContainsString($secret, $script);
+        }
+        $hint = $this->text($xpath, '//*[@data-offer-noscript]');
+        self::assertStringContainsString(
+            $lang === 'de' ? 'Ohne JavaScript' : 'Without JavaScript',
+            $hint
+        );
+        self::assertSame(
+            1,
+            $xpath->query('//*[@data-offer-noscript]//a[@href="/kontakt"]')->length
+        );
+    }
+
     /** @return iterable<string, array{string}> */
     public static function langs(): iterable
     {
@@ -802,6 +1025,146 @@ final class HandwerkRuntimeFeatureTest extends FeatureTestCase
         $tester = $this->tokenCommand($profile);
         self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
         return trim($tester->getDisplay());
+    }
+
+    /** POST /angebot/annehmen; ein Absender je IP. */
+    private function accept(
+        string $lang,
+        string $token,
+        string $ip
+    ): ResponseInterface {
+        $query = "lang={$lang}" . ($token === ''
+            ? ''
+            : '&token=' . urlencode($token));
+        return $this->app()->handle(
+            (new ServerRequestFactory())
+                ->createServerRequest(
+                    'POST',
+                    self::ACCEPT_PATH . '?' . $query,
+                    ['REMOTE_ADDR' => $ip]
+                )
+        );
+    }
+
+    private function marker(string $profile): string
+    {
+        return $this->root . '/var/state/angebote/' . $profile
+            . '.angenommen';
+    }
+
+    /** @return list<string> Profile mit Markierung, sortiert */
+    private function markers(): array
+    {
+        $files = glob($this->root . '/var/state/angebote/*.angenommen');
+        $profiles = array_map(
+            static fn (string $file): string => basename($file, '.angenommen'),
+            $files === false ? [] : $files
+        );
+        sort($profiles);
+        return $profiles;
+    }
+
+    /** @return list<string> beim SMTP-Empfänger angekommene Mails */
+    private function mails(): array
+    {
+        $files = glob($this->mailDir . '/*.eml');
+        sort($files);
+        return array_map(
+            static fn (string $file): string => (string) file_get_contents($file),
+            $files === false ? [] : $files
+        );
+    }
+
+    private function logs(): string
+    {
+        $text = '';
+        // Die Laufzeit legt log/ neben dem Test-Root an (Deploy-Root).
+        foreach (glob(dirname($this->root) . '/log/*') ?: [] as $file) {
+            $text .= (string) file_get_contents($file);
+        }
+        return $text;
+    }
+
+    /** Startet den SMTP-Empfänger und lenkt den Versand der Instanz um. */
+    private function startSink(): void
+    {
+        $this->stopSink();
+        $this->mailDir = $this->root . '/var/test-mails';
+        mkdir($this->mailDir, 0775, true);
+        $process = proc_open(
+            [PHP_BINARY, self::SINK, $this->mailDir],
+            [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes
+        );
+        self::assertIsResource($process);
+        $this->sink = $process;
+        $port = (int) trim((string) fgets($pipes[1]));
+        fclose($pipes[1]);
+        self::assertGreaterThan(0, $port, 'SMTP-Empfänger startet nicht');
+        $this->useSmtp($port);
+    }
+
+    private function stopSink(): void
+    {
+        if ($this->sink !== null) {
+            proc_terminate($this->sink);
+            proc_close($this->sink);
+            $this->sink = null;
+        }
+    }
+
+    /**
+     * Kompiliert die Laufzeit-Konfiguration neu: SMTP an 127.0.0.1:$port
+     * ohne Verschlüsselung statt MAIL_STDOUT. Die Pipeline dev nimmt SMTP_*
+     * nicht in die Laufzeit auf, daher gilt die Phase der Pipeline preview
+     * mit den Werten von dev (Überschreibungen wie von der CLI).
+     */
+    private function useSmtp(int $port): void
+    {
+        $dev = $this->pipelineConfig()->values('dev', 'runtime');
+        $keep = [
+            'APP_BASE_PATH', 'TEMPLATE_PATH', 'CONTENT_LANGS',
+            'APP_LOG_CHANNEL', 'MAIL_TO_EMAIL',
+        ];
+        $overrides = array_intersect_key($dev, array_flip($keep)) + [
+            'TRUST_PROXY' => '0',
+            'MAIL_STDOUT' => '0',
+            'SMTP_HOST' => '127.0.0.1',
+            'SMTP_PORT' => (string) $port,
+            'SMTP_USER' => 'sink',
+            'SMTP_PASS' => 'sink',
+            'SMTP_ENCRYPTION' => 'none',
+            'SMTP_FROM_EMAIL' => 'angebot@beispiel.de',
+            'SMTP_FROM_NAME' => 'Sohle und Naht Demo',
+            // Pflichtwerte der Deploy-Phase von preview; die Laufzeit
+            // liest sie nicht.
+            'APP_ROOT_URL' => 'https://beispiel.invalid',
+            'SFTP_SERVER_DIR' => '/unbenutzt',
+            'SFTP_HOST' => 'unbenutzt.invalid',
+            'SFTP_USER' => 'unbenutzt',
+            'SFTP_PASS' => 'unbenutzt',
+            'SSH_KNOWN_HOST_LINE' => 'unbenutzt',
+        ];
+        $this->pipelineConfig()->compile('preview', 'runtime', null, $overrides);
+    }
+
+    /** Legt die Aufgabe angebot_status ab und löst sie aus. */
+    private function dispatchStatus(string $tasks, string $id): void
+    {
+        if (!is_dir($tasks)) {
+            mkdir($tasks, 0775, true);
+        }
+        file_put_contents(
+            "{$tasks}/20261205T000000Z-{$id}.ini",
+            "[task]\ntype=angebot_status\ntask_id={$id}\n"
+        );
+        ob_start();
+        try {
+            $response = $this->get('/tasks/dispatch');
+        } finally {
+            ob_end_clean();
+        }
+        self::assertSame(200, $response->getStatusCode());
     }
 
     /** Vorlage ohne node_modules, .astro und dist; node_modules als Symlink. */

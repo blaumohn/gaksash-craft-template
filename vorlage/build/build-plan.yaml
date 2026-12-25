@@ -1,5 +1,6 @@
 # Build-Plan der Handwerk-Vorlage: ein Befehl baut alle Seiten, das
-# Kontaktformular mit Bestätigung, die öffentliche Angebotsseite, die
+# Kontaktformular mit Bestätigung, die öffentliche Angebotsseite mit der
+# Bestätigung nach dem Annehmen (angebot/{lang}/angenommen.html), die
 # Sprachauswahl, die Fehlerseite, die 404-Seite und die Seite für ein
 # ungültiges Token mit Astro. Die privaten Angebotsseiten
 # angebot/privat/<profil>.<lang>.html (je Datei in angebote/) sind
@@ -18,6 +19,7 @@ builders:
         - "kontakt/{lang}/index.html"
         - "kontakt/{lang}/gesendet.html"
         - "angebot/{lang}/index.html"
+        - "angebot/{lang}/angenommen.html"
         - "fehler/{lang}.html"
         - "error-not-found.{lang}.html"
         - "error-token-invalid.{lang}.html"
